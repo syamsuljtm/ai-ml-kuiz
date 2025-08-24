@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI • ML • Raspberry Pi — Quiz System (Student & Admin)</title>
+  <style>
+    :root{
+      --bg:#111;--panel:#1b1b1b;--ink:#eee;--muted:#bbb;--accent:#2b6de0;--ok:#1f8d1f;--bad:#8d1f1f;--dash:#666;
+      --border:#444;--warn:#f59e0b;--pink:#ec4899;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Arial,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);margin:0}
+    nav{background:#222;padding:10px 16px;position:sticky;top:0;z-index:10;border-bottom:1px solid #2b2b2b}
+    nav a{color:#eee;margin-right:16px;text-decoration:none;font-weight:bold}
+    nav a.active{color:#9cc3ff}
+    header{background:#1a1a1a;padding:12px 18px;border-bottom:1px solid #222}
+    h1{margin:0;font-size:22px}
+    .container{max-width:1000px;margin:auto;padding:20px}
+    .card{background:var(--panel);border:1px solid var(--border);padding:15px;border-radius:10px;margin-bottom:14px}
+    .q-title{margin-bottom:10px}
+    .radio{display:block;margin:6px 0;padding:8px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+    .radio input{margin-right:8px}
+    .correct{background:#163d16;border-color:var(--ok)}
+    .wrong{background:#3d1616;border-color:var(--bad)}
+    .unanswered{border-style:dashed;opacity:.8}
+    button{margin:5px;padding:9px 14px;border:none;border-radius:8px;cursor:pointer;font-weight:700}
+    .btn-primary{background:var(--accent);color:#fff}
+    .btn-outline{background:transparent;border:1px solid #666;color:#ddd}
+    .btn-danger{background:#c0392b;color:#fff}
+    input[type="text"],input[type="password"]{background:#0f0f0f;border:1px solid var(--border);color:#fff;padding:8px 10px;border-radius:8px}
+    #summary{margin-top:14px}
+    .hidden{display:none}
+    .kpi{display:flex;gap:10px;flex-wrap:wrap}
+    .kpi .item{background:var(--panel);border:1px solid var(--border);padding:12px 14px;border-radius:10px}
+    .num{font-weight:900;font-size:20px}
+    table{width:100%;border-collapse:collapse}
+    th,td{border-bottom:1px solid var(--border);padding:10px;text-align:left;font-size:14px}
+    th{background:#191919;position:sticky;top:0}
+    .badge{display:inline-block;border:1px solid var(--border);padding:2px 8px;border-radius:999px;font-size:12px;color:var(--muted)}
+    .muted{color:var(--muted)}
+    .actions button{margin:0 4px}
+    .nowrap{white-space:nowrap}
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="#student" id="linkStudent" class="active">Student Page</a>
+    <a href="#admin" id="linkAdmin">Admin Page</a>
+  </nav>
+
+  <!-- Student Page -->
+  <div id="studentPage">
+    <header>
+      <h1>AI • ML • Raspberry Pi — 50 Easy MCQs</h1>
+      <div style="margin-top:8px">
+        <input id="studentName" type="text" placeholder="Your name (optional)"> 
+        <button id="btnSubmit" class="btn-primary">Submit answers</button>
+        <button id="btnReset" class="btn-outline">Reset</button>
+      </div>
+    </header>
+    <main class="container" id="quiz"></main>
+    <section class="container" id="summary"></section>
+  </div>
+
+  <!-- Admin Page -->
+  <div id="adminPage" class="hidden">
+    <header>
+      <h1>Admin Review Panel</h1>
+      <div style="margin-top:8px">
+        <input id="adminPin" type="password" placeholder="Admin PIN">
+        <button id="btnAdminLogin" class="btn-primary">Login</button>
+        <span id="adminStatus" class="badge hidden">Logged in</span>
+      </div>
+    </header>
+    <section class="container hidden" id="adminPanel">
+      <div class="kpi" id="adminKpi"></div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+          <h2 style="margin:0">Submissions</h2>
+          <div>
+            <button id="btnExportResults" class="btn-outline">Export Results CSV</button>
+            <button id="btnClearResults" class="btn-danger">Clear All</button>
+          </div>
+        </div>
+        <div style="max-height:420px;overflow:auto;border:1px solid var(--border);border-radius:10px">
+          <table id="resultsTable">
+            <thead>
+              <tr>
+                <th class="nowrap">Time</th>
+                <th>Name</th>
+                <th>Score %</th>
+                <th>Correct</th>
+                <th>Wrong</th>
+                <th>Unans.</th>
+                <th>AI</th>
+                <th>ML</th>
+                <th>Raspberry&nbsp;Pi</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card hidden" id="adminDetail">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2 id="detailTitle" style="margin:0">Submission Detail</h2>
+          <button id="btnCloseDetail" class="btn-outline">Close</button>
+        </div>
+        <div id="detailMeta" class="muted" style="margin:6px 0 12px"></div>
+        <div id="detailBody"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin-top:0">Answer Key</h2>
+        <div style="max-height:320px; overflow:auto; border:1px solid var(--border); border-radius:10px">
+          <table id="keyTable"><thead><tr><th>#</th><th>Category</th><th>Question</th><th>Correct</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const ADMIN_PIN = "ADMIN2025";
+    const STORAGE_KEY = 'quizResults_v1';
+
+    function q(id, category, text, options, correctIndex){return {id,category,text,options,correct:correctIndex};}
+
+    // 50 super-easy questions across AI, ML, Raspberry Pi
+    // Keep language simple and practical for beginners
+    const QUESTIONS=[
+      // ==== AI (very easy) 17 Qs ====
+      q(1,'AI','AI stands for…',['Artificial Intelligence','Automatic Internet','Android Interface','Audio Input'],0),
+      q(2,'AI','A daily example of AI is…',['Voice assistant','Stapler','Broom','Paper clip'],0),
+      q(3,'AI','AI can help to…',['Translate languages','Boil water','Paint a wall by itself','Grow plants'],0),
+      q(4,'AI','Chatbots are part of…',['AI','Plumbing','Cooking','Sports'],0),
+      q(5,'AI','Face unlock on phones uses…',['AI','Music','Fuel','Wind'],0),
+      q(6,'AI','Self-driving car uses…',['AI to detect lanes','Only mirrors','Paper maps','Chalk'],0),
+      q(7,'AI','Spam filter in email is…',['AI feature','Printer','Keyboard','Battery'],0),
+      q(8,'AI','AI often works with…',['Data','Sand','Wood','Glue'],0),
+      q(9,'AI','AI that creates pictures from text is…',['Generative AI','Physical AI','Stone AI','No AI'],0),
+      q(10,'AI','AI can help doctors by…',['Reading medical images','Printing money','Changing weather','Growing trees'],0),
+      q(11,'AI','Speech-to-text is part of…',['AI','Baking','Driving','Fishing'],0),
+      q(12,'AI','AI in maps can…',['Suggest fastest route','Wash dishes','Cut paper','Open doors'],0),
+      q(13,'AI','Camera that detects objects uses…',['Computer vision','Cooking class','Gardening tools','Car paint'],0),
+      q(14,'AI','NLP helps computers…',['Understand text','Lift weights','Swim','Hammer nails'],0),
+      q(15,'AI','A robot vacuum uses…',['AI to plan path','Sugar','Sand','Paint'],0),
+      q(16,'AI','Photo app that groups people uses…',['AI','Rope','Ink','Glass'],0),
+      q(17,'AI','Predictive text on phone is…',['AI feature','Fuel tank','Tape','Ruler'],0),
+
+      // ==== ML (very easy) 17 Qs ====
+      q(18,'ML','ML stands for…',['Machine Learning','Modern Language','Main Link','Music Level'],0),
+      q(19,'ML','ML means computers…',['Learn from data','Eat food','Sleep','Travel'],0),
+      q(20,'ML','Example use of ML is…',['Recommending movies','Folding clothes','Building roads','Making coffee'],0),
+      q(21,'ML','In ML, a “model” is…',['A program that makes predictions','A picture frame','A hammer','A cable'],0),
+      q(22,'ML','Data for ML can be…',['Text, images, numbers','Only rocks','Only air','Only water'],0),
+      q(23,'ML','ML can help to…',['Detect spam messages','Open windows','Grow bananas','Boil eggs'],0),
+      q(24,'ML','A “label” is…',['The correct answer in data','The keyboard brand','A battery type','A light bulb'],0),
+      q(25,'ML','A “feature” is…',['Information used by model','A cup','A shoe','A spoon'],0),
+      q(26,'ML','Teaching the model is called…',['Training','Painting','Swimming','Sleeping'],0),
+      q(27,'ML','Using the trained model is…',['Inference (make predictions)','Eating','Walking','Driving a car'],0),
+      q(28,'ML','Photos cat vs dog is a…',['Classification task','Repair task','Cooking task','Cleaning task'],0),
+      q(29,'ML','Predicting house price is…',['Regression task','Dancing','Singing','Jogging'],0),
+      q(30,'ML','More clean data usually…',['Improves ML results','Breaks the model','Removes computer','Stops the fan'],0),
+      q(31,'ML','Shuffling data before training…',['Is helpful','Breaks the screen','Adds dust','Removes keyboard'],0),
+      q(32,'ML','ML helps phones to…',['Suggest next word','Grow bigger','Get heavier','Turn into stone'],0),
+      q(33,'ML','Grouping similar items without labels is…',['Clustering','Cooking','Knitting','Driving'],0),
+      q(34,'ML','A simple ML example is…',['Spam/Not spam','Red/Blue paint','Hot tea','Cold ice'],0),
+
+      // ==== Raspberry Pi (very easy) 16 Qs ====
+      q(35,'Raspberry Pi','A Raspberry Pi is…',['A small single-board computer','A toaster','A car tire','A book'],0),
+      q(36,'Raspberry Pi','Raspberry Pi is good for…',['Learning and projects','Eating','Sleeping','Running'],0),
+      q(37,'Raspberry Pi','Common OS for Pi is…',['Raspberry Pi OS','Windows 95 only','macOS only','No OS'],0),
+      q(38,'Raspberry Pi','Popular language on Pi is…',['Python','Latin','Elvish','Morse code'],0),
+      q(39,'Raspberry Pi','GPIO pins are for…',['Input/Output control','Painting','Cooking','Singing'],0),
+      q(40,'Raspberry Pi','To turn on an LED we can…',['Use a GPIO pin','Use a spoon','Use glue','Use ice'],0),
+      q(41,'Raspberry Pi','To access Pi without monitor use…',['SSH over network','A spoon','A book','A pen'],0),
+      q(42,'Raspberry Pi','The microSD card stores…',['The OS and files','Drinking water','Air','Sand'],0),
+      q(43,'Raspberry Pi','A safe shutdown command is…',['sudo shutdown -h now','Pull the cable suddenly','Hit the board','Blow on it'],0),
+      q(44,'Raspberry Pi','GPIO HIGH level is usually…',['3.3V','12V','110V','0V'],0),
+      q(45,'Raspberry Pi','To enable I²C we can use…',['raspi-config','paint.exe','camera app','music player'],0),
+      q(46,'Raspberry Pi','Camera connects to…',['CSI connector','USB A only','Ethernet only','Audio jack'],0),
+      q(47,'Raspberry Pi','To update packages run…',['sudo apt update','format c:','shutdown now','ping google.com'],0),
+      q(48,'Raspberry Pi','Library to control GPIO in Python…',['gpiozero','pandas','matplotlib','opencv only'],0),
+      q(49,'Raspberry Pi','Copy a file to Pi over SSH with…',['scp','sms','ftp only','fax'],0),
+      q(50,'Raspberry Pi','PWM on Pi can…',['Dim an LED','Make coffee','Print paper','Grow plants'],0)
+    ];
+
+    // ===== Student side =====
+    const quizEl=document.getElementById('quiz');
+    const summaryEl=document.getElementById('summary');
+
+    function renderQuiz(){
+      quizEl.innerHTML='';
+      QUESTIONS.forEach(q=>{
+        const card=document.createElement('div');card.className='card';card.dataset.qid=q.id;
+        card.innerHTML=`<div class='q-title'><b>#${q.id}</b> <span class="badge">${q.category}</span> ${q.text}</div>`;
+        q.options.forEach((opt,idx)=>{
+          const label=document.createElement('label');label.className='radio';
+          label.innerHTML=`<input type='radio' name='q${q.id}' value='${idx}'>${String.fromCharCode(65+idx)}. ${opt}`;
+          label.addEventListener('click',()=>{label.querySelector('input').checked=true});
+          card.appendChild(label);
+        });
+        quizEl.appendChild(card);
+      });
+    }
+
+    function gradeQuiz(){
+      document.querySelectorAll('.radio').forEach(el=>el.classList.remove('correct','wrong','unanswered'));
+      let correct=0, unanswered=0;
+      const answers=[];
+      QUESTIONS.forEach(q=>{
+        const chosen=document.querySelector(`input[name=q${q.id}]:checked`);
+        const radios=[...document.querySelectorAll(`[name=q${q.id}]`)];
+        let selectedIdx=null;
+        if(!chosen){unanswered++;radios.forEach(r=>r.parentNode.classList.add('unanswered'))}
+        else{selectedIdx=Number(chosen.value); if(selectedIdx===q.correct){correct++;chosen.parentNode.classList.add('correct')} else {chosen.parentNode.classList.add('wrong');radios[q.correct].parentNode.classList.add('correct')}}
+        answers.push({id:q.id,category:q.category,selectedIndex:selectedIdx,correctIndex:q.correct,isCorrect:selectedIdx===q.correct});
+      });
+      const wrong=QUESTIONS.length-correct-unanswered;
+      const pct=Math.round((correct/QUESTIONS.length)*100);
+
+      // Per-category breakdown
+      const cats=['AI','ML','Raspberry Pi'];
+      const breakdown={};
+      cats.forEach(cat=>{
+        const subset=answers.filter(a=>a.category===cat);
+        const ok=subset.filter(a=>a.isCorrect).length;
+        breakdown[cat]={ok,total:subset.length};
+      });
+
+      const name=(document.getElementById('studentName').value||'Anonymous').trim()||'Anonymous';
+      const result={
+        id: Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+        name,
+        ts: new Date().toISOString(),
+        correct, wrong, unanswered, pct,
+        breakdown,
+        answers
+      };
+      saveResult(result);
+
+      summaryEl.innerHTML=`<div class='card'>
+        <div class='kpi'>
+          <div class='item'><div class='muted'>Score</div><div class='num'>${pct}%</div></div>
+          <div class='item'><div class='muted'>Correct</div><div class='num'>${correct}</div></div>
+          <div class='item'><div class='muted'>Wrong</div><div class='num'>${wrong}</div></div>
+          <div class='item'><div class='muted'>Unanswered</div><div class='num'>${unanswered}</div></div>
+          <div class='item'><div class='muted'>AI</div><div class='num'>${breakdown['AI'].ok}/${breakdown['AI'].total}</div></div>
+          <div class='item'><div class='muted'>ML</div><div class='num'>${breakdown['ML'].ok}/${breakdown['ML'].total}</div></div>
+          <div class='item'><div class='muted'>Raspberry Pi</div><div class='num'>${breakdown['Raspberry Pi'].ok}/${breakdown['Raspberry Pi'].total}</div></div>
+        </div>
+        <div class='muted' style='margin-top:8px'>Saved for admin review. You can print or retake.</div>
+      </div>`;
+
+      if(isAdmin) { refreshResultsKpi(); refreshResultsTable(); }
+    }
+
+    document.getElementById('btnSubmit').onclick=gradeQuiz;
+    document.getElementById('btnReset').onclick=()=>{
+      document.querySelectorAll('input[type=radio]').forEach(r=>r.checked=false);
+      document.getElementById('summary').innerHTML='';
+      document.querySelectorAll('.radio').forEach(el=>el.classList.remove('correct','wrong','unanswered'));
+    };
+
+    // ===== Storage helpers =====
+    function loadResults(){
+      try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); }catch(e){ return []; }
+    }
+    function saveResult(obj){
+      const arr=loadResults();
+      arr.unshift(obj); // newest first
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    }
+    function setResults(arr){ localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+
+    // ===== Admin side =====
+    let isAdmin=false;
+    const adminPanel=document.getElementById('adminPanel');
+    const adminStatus=document.getElementById('adminStatus');
+
+    document.getElementById('btnAdminLogin').onclick=()=>{
+      isAdmin=(document.getElementById('adminPin').value===ADMIN_PIN);
+      if(!isAdmin){ alert('Wrong PIN'); adminPanel.classList.add('hidden'); adminStatus.classList.add('hidden'); return; }
+      adminPanel.classList.remove('hidden'); adminStatus.classList.remove('hidden');
+      refreshKeyTable();
+      refreshResultsKpi();
+      refreshResultsTable();
+    };
+
+    function refreshKeyTable(){
+      const tbody=document.querySelector('#keyTable tbody');
+      tbody.innerHTML='';
+      QUESTIONS.forEach(q=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${q.id}</td><td>${q.category}</td><td>${q.text}</td><td>${String.fromCharCode(65+q.correct)} - ${q.options[q.correct]}</td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function refreshResultsKpi(){
+      const data=loadResults();
+      const total=data.length;
+      const avg= total? Math.round(data.reduce((s,x)=>s+x.pct,0)/total) : 0;
+      const last = data[0];
+      const kpi=document.getElementById('adminKpi');
+      kpi.innerHTML='';
+      const mk=(label,val)=>`<div class='item'><div class='muted'>${label}</div><div class='num'>${val}</div></div>`;
+      kpi.insertAdjacentHTML('beforeend', mk('Submissions', total));
+      kpi.insertAdjacentHTML('beforeend', mk('Average Score', avg+'%'));
+      if(last) kpi.insertAdjacentHTML('beforeend', mk('Latest', `${last.name} — ${last.pct}%`));
+    }
+
+    function refreshResultsTable(){
+      const data=loadResults();
+      const tbody=document.querySelector('#resultsTable tbody');
+      tbody.innerHTML='';
+      data.forEach(rec=>{
+        const tr=document.createElement('tr');
+        const fmt=new Date(rec.ts).toLocaleString();
+        const ai=`${rec.breakdown['AI']?.ok||0}/${rec.breakdown['AI']?.total||0}`;
+        const ml=`${rec.breakdown['ML']?.ok||0}/${rec.breakdown['ML']?.total||0}`;
+        const rp=`${rec.breakdown['Raspberry Pi']?.ok||0}/${rec.breakdown['Raspberry Pi']?.total||0}`;
+        tr.innerHTML=`
+          <td class='nowrap'>${fmt}</td>
+          <td>${escapeCsv(rec.name)}</td>
+          <td>${rec.pct}</td>
+          <td>${rec.correct}</td>
+          <td>${rec.wrong}</td>
+          <td>${rec.unanswered}</td>
+          <td>${ai}</td>
+          <td>${ml}</td>
+          <td>${rp}</td>
+          <td class='actions'>
+            <button data-act='view' data-id='${rec.id}' class='btn-outline'>View</button>
+            <button data-act='del' data-id='${rec.id}' class='btn-danger'>Delete</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('resultsTable').addEventListener('click',(e)=>{
+      const btn=e.target.closest('button'); if(!btn) return;
+      const id=btn.getAttribute('data-id'); const act=btn.getAttribute('data-act');
+      const data=loadResults(); const idx=data.findIndex(x=>x.id===id);
+      if(idx<0) return;
+      if(act==='del'){
+        if(confirm('Delete this submission?')){ data.splice(idx,1); setResults(data); refreshResultsKpi(); refreshResultsTable(); hideDetail(); }
+      } else if(act==='view'){
+        showDetail(data[idx]);
+      }
+    });
+
+    document.getElementById('btnExportResults').onclick=()=>{
+      const data=loadResults();
+      const rows=[["Time","Name","Score%","Correct","Wrong","Unanswered","AI ok","AI total","ML ok","ML total","RPi ok","RPi total" ]];
+      data.forEach(r=>{
+        rows.push([
+          new Date(r.ts).toISOString(), r.name, r.pct, r.correct, r.wrong, r.unanswered,
+          r.breakdown['AI']?.ok||0, r.breakdown['AI']?.total||0,
+          r.breakdown['ML']?.ok||0, r.breakdown['ML']?.total||0,
+          r.breakdown['Raspberry Pi']?.ok||0, r.breakdown['Raspberry Pi']?.total||0
+        ]);
+      });
+      downloadCsv('quiz-submissions.csv', rows);
+    };
+
+    document.getElementById('btnClearResults').onclick=()=>{
+      if(confirm('Clear ALL submissions?')){ setResults([]); refreshResultsKpi(); refreshResultsTable(); hideDetail(); }
+    };
+
+    // Detail view
+    const detailBox=document.getElementById('adminDetail');
+    const detailBody=document.getElementById('detailBody');
+    const detailMeta=document.getElementById('detailMeta');
+    document.getElementById('btnCloseDetail').onclick=hideDetail;
+
+    function showDetail(rec){
+      detailBox.classList.remove('hidden');
+      document.getElementById('detailTitle').textContent = `Submission by ${rec.name}`;
+      detailMeta.textContent = `${new Date(rec.ts).toLocaleString()} • Score ${rec.pct}% • Correct ${rec.correct}, Wrong ${rec.wrong}, Unanswered ${rec.unanswered}`;
+      detailBody.innerHTML='';
+      rec.answers.forEach(a=>{
+        const q=QUESTIONS.find(x=>x.id===a.id);
+        const wrap=document.createElement('div'); wrap.className='card';
+        const title=document.createElement('div'); title.className='q-title';
+        title.innerHTML = `<b>#${q.id}</b> <span class='badge'>${q.category}</span> ${q.text}`;
+        wrap.appendChild(title);
+        q.options.forEach((opt,idx)=>{
+          const lab=document.createElement('label'); lab.className='radio';
+          if(a.selectedIndex==null){ lab.classList.add('unanswered'); }
+          if(idx===a.selectedIndex && !a.isCorrect) lab.classList.add('wrong');
+          if(idx===a.correctIndex) lab.classList.add('correct');
+          lab.innerHTML = `${String.fromCharCode(65+idx)}. ${opt}`;
+          wrap.appendChild(lab);
+        });
+        detailBody.appendChild(wrap);
+      });
+      detailBox.scrollIntoView({behavior:'smooth'});
+    }
+    function hideDetail(){ detailBox.classList.add('hidden'); detailBody.innerHTML=''; }
+
+    // Utils
+    function downloadCsv(filename, rows){
+      const csv = rows.map(r=> r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    }
+    function escapeCsv(s){ return String(s).replace(/[\n\r,]/g,' '); }
+
+    // Nav
+    document.getElementById('linkStudent').onclick=(e)=>{e.preventDefault();document.getElementById('studentPage').classList.remove('hidden');document.getElementById('adminPage').classList.add('hidden');document.getElementById('linkStudent').classList.add('active');document.getElementById('linkAdmin').classList.remove('active');};
+    document.getElementById('linkAdmin').onclick=(e)=>{e.preventDefault();document.getElementById('adminPage').classList.remove('hidden');document.getElementById('studentPage').classList.add('hidden');document.getElementById('linkAdmin').classList.add('active');document.getElementById('linkStudent').classList.remove('active');};
+
+    // Init
+    renderQuiz();
+  </script>
+</body>
+</html>
